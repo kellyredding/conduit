@@ -52,6 +52,15 @@ covering less than it claims. `SETUP.md` documents
 - The installed app is a signed copy at `~/Applications/Conduit.app`, put
   there by `install.sh`; `conduit-vpn update --local` installs a checkout.
   Never sign ad hoc for anything installed.
+- Releases are signed with one self-signed identity (its certificate's common
+  name is `Conduit Release Signing`) kept in 1Password. Signing reads its
+  account and item from `CONDUIT_SIGNING_OP_ACCOUNT` and
+  `CONDUIT_SIGNING_OP_ITEM` (`op://VAULT/ITEM`), which a maintainer sets in
+  their own shell profile. **Neither has a default, and none may be added**:
+  the repository names no 1Password account, vault or item. Without them
+  `bin/package` and `bin/release` (signing with op), `sign-app.sh op` and
+  `bin/signing-identity` refuse with exit 2. Agents never run
+  `bin/signing-identity create`; Kelly does.
 
 ## Building
 

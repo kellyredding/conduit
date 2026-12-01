@@ -27,8 +27,10 @@ module ConduitVPN
         Conduit keeps the old build until you restart it; update never restarts it.
 
         Releases install through #{INSTALL_SCRIPT_URL}
-        --local runs the checkout's bin/package, which signs with the "Conduit
-        Release Signing" identity from 1Password and may ask you to approve it.
+        --local runs the checkout's bin/package, which signs with the release
+        identity from 1Password and may ask you to approve it. It finds the
+        identity through CONDUIT_SIGNING_OP_ACCOUNT and CONDUIT_SIGNING_OP_ITEM,
+        set in your own shell profile, and refuses without them.
         Exits with the installer's or the packager's exit code when either fails,
         and 2 on a usage error.
         TEXT

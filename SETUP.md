@@ -59,9 +59,23 @@ build unregisters its product from Launch Services, so Spotlight and
 
 Installing a checkout, `conduit-vpn update --local`, packages it with
 `bin/package` and installs it with `install.sh --from`. Packaging signs with the
-"Conduit Release Signing" identity, which only the maintainer holds, and
-`install.sh` installs nothing signed otherwise; `bin/package --local --sign adhoc`
-checks that packaging works, and its archive cannot be installed.
+release identity (its certificate's common name is `Conduit Release Signing`),
+which only the maintainer holds, and `install.sh` installs nothing signed
+otherwise; `bin/package --local --sign adhoc` checks that packaging works, and
+its archive cannot be installed.
+
+Signing with the release identity needs two variables naming where it lives in
+1Password. Set them in your own shell profile; the repository names no
+account, vault or item, so neither has a default:
+
+```bash
+export CONDUIT_SIGNING_OP_ACCOUNT='<account>.1password.com'   # sign-in address or account ID
+export CONDUIT_SIGNING_OP_ITEM='op://<vault>/<item>'          # the identity's item
+```
+
+Without either, or with an item that is not `op://VAULT/ITEM`, `bin/package`,
+`bin/release`, `bin/lib/sign-app.sh op` and `bin/signing-identity` refuse
+(exit 2) before doing any work. `--sign adhoc` needs neither.
 
 `ConduitApp/project.yml` is the source of truth for the Xcode project.
 `xcodegen` regenerates it on every build and the `.xcodeproj` is not tracked, so

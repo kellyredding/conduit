@@ -9,9 +9,10 @@
 # Usage: bin/package [--local] [--sign op|adhoc] [--out DIR]
 #
 #   --local   Allow uncommitted changes (for `conduit-vpn update --local`).
-#   --sign    op (the default, always): the release identity from 1Password.
-#             adhoc, with --local only, checks that a build signs; install.sh
-#             refuses its archive.
+#   --sign    op (the default, always): the release identity from 1Password,
+#             found through CONDUIT_SIGNING_OP_ACCOUNT and
+#             CONDUIT_SIGNING_OP_ITEM. adhoc, with --local only, checks that a
+#             build signs; install.sh refuses its archive.
 #   --out     Where to write the archive (default: dist/).
 set -euo pipefail
 
@@ -29,7 +30,7 @@ while [[ $# -gt 0 ]]; do
     --local) local_build=true ;;
     --sign) sign="${2:?--sign needs op or adhoc}"; shift ;;
     --out) out="${2:?--out needs a directory}"; shift ;;
-    -h|--help) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "bin/package: unknown option '$1'" >&2; exit 2 ;;
   esac
   shift
@@ -45,6 +46,30 @@ if [[ "$sign" == "adhoc" ]] && ! $local_build; then
   die "a release must be signed with the release identity (--sign op)."
 fi
 
+# The same refusal sign-app.sh makes, made before the slow build.
+cn_require_signing_env() {
+  local ok=1
+  if [[ -z "${CONDUIT_SIGNING_OP_ACCOUNT:-}" ]]; then
+    echo "bin/package: CONDUIT_SIGNING_OP_ACCOUNT is not set. Set it in your shell profile to the 1Password account that holds the signing identity, its sign-in address or account ID:" >&2
+    echo "  export CONDUIT_SIGNING_OP_ACCOUNT='<account>.1password.com'" >&2
+    ok=0
+  fi
+  if [[ -z "${CONDUIT_SIGNING_OP_ITEM:-}" ]]; then
+    echo "bin/package: CONDUIT_SIGNING_OP_ITEM is not set. Set it in your shell profile to the signing identity's 1Password item:" >&2
+    echo "  export CONDUIT_SIGNING_OP_ITEM='op://<vault>/<item>'" >&2
+    ok=0
+  elif ! [[ "$CONDUIT_SIGNING_OP_ITEM" =~ ^op://[^/]*[^/[:space:]][^/]*/[^/]*[^/[:space:]][^/]*$ ]]; then
+    echo "bin/package: CONDUIT_SIGNING_OP_ITEM must be the signing identity's 1Password item, op://VAULT/ITEM, with no field:" >&2
+    echo "  export CONDUIT_SIGNING_OP_ITEM='op://<vault>/<item>'" >&2
+    ok=0
+  fi
+  (( ok )) || exit 2
+}
+if [[ "$sign" == "op" ]]; then
+  cn_require_signing_env
+  command -v op >/dev/null || die "the 1Password CLI (op) is not installed; it holds the signing identity."
+fi
+
 # --- Preflight -------------------------------------------------------------
 
 [[ "$(uname -m)" == "arm64" ]] || die "Conduit releases are built on Apple Silicon (arm64) only."
@@ -55,9 +80,6 @@ macos="$(sw_vers -productVersion)"
 for cmd in git xcodebuild xcodegen crystal shards tar shasum; do
   command -v "$cmd" >/dev/null || die "'$cmd' is not installed. See SETUP.md."
 done
-if [[ "$sign" == "op" ]]; then
-  command -v op >/dev/null || die "the 1Password CLI (op) is not installed; it holds the signing identity."
-fi
 
 cd "$ROOT"
 dirty=false

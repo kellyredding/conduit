@@ -168,6 +168,12 @@ included: it runs the checkout's `bin/package --local`, then its
 from 1Password, and `install.sh` refuses anything signed otherwise, so an
 ad-hoc build never replaces an installed Conduit.
 
+Signing reads the identity from 1Password through two variables you set in
+your own shell profile, `CONDUIT_SIGNING_OP_ACCOUNT` (the account's sign-in
+address or ID) and `CONDUIT_SIGNING_OP_ITEM` (`op://<vault>/<item>`). The
+repository names no 1Password account, vault or item, so neither has a
+default; see [SETUP.md](SETUP.md).
+
 Releases are built and published from a Mac with `bin/release`; see
 [`release-notes/`](release-notes/README.md).
 
