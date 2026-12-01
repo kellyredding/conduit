@@ -82,6 +82,29 @@ scan() {
   printf '%s\n' "$hits" | sed 's/^/    /'
 }
 
+# Like scan, but each match is judged alone, so a placeholder cannot hide a
+# real value on the same line: an allowance must match the whole matched text
+# (case-sensitive unless it starts with (?i)). Reports file and line only.
+scan_each() {
+  local label="$1" pattern="$2"
+  shift 2
+
+  local hits allow
+  hits=$(cn_scanned_files \
+    | xargs -0 rg --no-messages --with-filename --line-number --only-matching \
+        --ignore-case --regexp "$pattern" -- 2>/dev/null \
+    | rg -v "^$SELF:" || true)
+  for allow in "$@"; do
+    hits=$(printf '%s\n' "$hits" | rg -v "^[^:]*:[0-9]+:(?:${allow})\$" || true)
+  done
+  hits=$(printf '%s\n' "$hits" | rg -v '^$' | sed -E 's/^([^:]*:[0-9]+):.*$/\1/' | sort -u || true)
+
+  [ -z "$hits" ] && return 0
+  found=1
+  printf '\n  %s\n' "$label"
+  printf '%s\n' "$hits" | sed 's/^/    /'
+}
+
 if [ "${#files[@]}" -gt 0 ]; then
   echo "disclosure audit: ${files[*]}"
 else
@@ -105,6 +128,18 @@ scan "email address" \
 scan "cloud account identifier" '\b[0-9]{12}\b'
 scan "cloud resource name"      'arn:[a-z-]*:'
 scan "internal hostname"        '\.(internal|corp|intranet)\b'
+
+# Where the signing key lives is the maintainer's own business. The match stops
+# at the vault; a placeholder vault is all capitals, <anything>, Example...,
+# or the start of a regular expression (the signing scripts' own checks).
+scan_each "1Password reference to a vault that is not a placeholder" \
+  'op://([^/\s"'"'"'`)\]},][^/"'"'"'`)\]},]*)?' \
+  'op://([A-Z]+|<[^>]*>|…|Example[^/]*|[\[(].*)?'
+
+# A sign-in address names an account, even the common my.1password.com.
+scan_each "1Password account address that is not a placeholder" \
+  '(<[^>[:space:]]*>|[a-z0-9][a-z0-9_-]*)\.1password\.(com|eu|ca)' \
+  '(?i)(example|<[^>]*>)\.1password\.(com|eu|ca)'
 
 # Layer 2: the literal list, kept outside the repository.
 DENYLIST="${CONDUIT_DENYLIST:-}"
