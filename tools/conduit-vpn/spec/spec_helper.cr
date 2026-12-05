@@ -182,6 +182,24 @@ module SpecHelper
     Result.new(stdout.to_s, stderr.to_s, ConduitVPN::CLI.exit_code_for(status))
   end
 
+  # Runs the binary once per line of a slow `while read` loop that hands it the
+  # loop's stdin, as an agent's script does, returning what the loop printed.
+  def run_in_read_loop(sandbox : Sandbox, args : Array(String)) : Result
+    unless File::Info.executable?(BINARY)
+      raise "conduit-vpn not built at #{BINARY} — run `make dev` first"
+    end
+
+    script = <<-SH
+      { echo one; sleep 0.3; echo two; sleep 0.3; echo three; } |
+        while IFS= read -r line; do echo "got $line"; "$BIN" "$@" > /dev/null; done
+      SH
+    stdout = IO::Memory.new
+    stderr = IO::Memory.new
+    status = Process.run("/bin/bash", ["-c", script, "bash"] + args,
+      env: sandbox.env.merge({"BIN" => BINARY} of String => String?), output: stdout, error: stderr)
+    Result.new(stdout.to_s, stderr.to_s, ConduitVPN::CLI.exit_code_for(status))
+  end
+
   def write_executable(path : Path, body : String) : Path
     Dir.mkdir_p(path.parent)
     File.write(path, body)
