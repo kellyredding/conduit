@@ -182,16 +182,26 @@ module SpecHelper
     Result.new(stdout.to_s, stderr.to_s, ConduitVPN::CLI.exit_code_for(status))
   end
 
-  # Runs the binary once per line of a slow `while read` loop that hands it the
+  # Runs the binary once per line of a `while read` loop that hands it the
   # loop's stdin, as an agent's script does, returning what the loop printed.
+  # Each line is written only after the binary has run for the one before, so
+  # the loop's next read always meets an empty pipe, however long it takes.
   def run_in_read_loop(sandbox : Sandbox, args : Array(String)) : Result
     unless File::Info.executable?(BINARY)
       raise "conduit-vpn not built at #{BINARY} — run `make dev` first"
     end
 
     script = <<-SH
-      { echo one; sleep 0.3; echo two; sleep 0.3; echo three; } |
-        while IFS= read -r line; do echo "got $line"; "$BIN" "$@" > /dev/null; done
+      ran=$(mktemp -d)
+      for line in one two three; do
+        echo "$line"
+        for _ in $(seq 100); do [ -e "$ran/$line" ] && break; sleep 0.05; done
+        sleep 0.2
+      done |
+        while IFS= read -r line; do
+          echo "got $line"; "$BIN" "$@" > /dev/null; touch "$ran/$line"
+        done
+      rm -rf "${ran:?}"
       SH
     stdout = IO::Memory.new
     stderr = IO::Memory.new
