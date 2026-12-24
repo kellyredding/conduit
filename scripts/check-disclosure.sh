@@ -34,8 +34,8 @@
 #
 #   scripts/check-disclosure.sh --file PATH...
 #
-# scans those files instead, tracked or not: bin/release checks the release
-# description it generates this way, since that text is published too.
+# scans those files instead, tracked or not: a commit message or draft notes,
+# say, before they are public.
 
 set -euo pipefail
 
