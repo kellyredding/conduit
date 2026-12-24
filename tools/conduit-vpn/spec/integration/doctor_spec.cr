@@ -174,6 +174,36 @@ describe "doctor" do
     end
   end
 
+  it "prints ~ for the home folder, as HOME names it or with links resolved" do
+    SpecHelper.sandbox do |sandbox|
+      sandbox.respond("list-profiles", "[]")
+      linked = sandbox.root / "linked-home"
+      File.symlink(sandbox.root.to_s, linked.to_s)
+
+      {sandbox.root, linked}.each do |home|
+        result = own_checks(sandbox, {"HOME" => home.to_s} of String => String?)
+
+        result.stdout.should contain("~/client-home")
+        result.stdout.should_not contain(sandbox.root.to_s)
+      end
+    end
+  end
+
+  it "prints ~ for the home folder only where it is a whole path" do
+    SpecHelper.sandbox do |sandbox|
+      sandbox.respond("list-profiles", "[]")
+      home = (sandbox.root / "me").to_s
+
+      result = own_checks(sandbox, {"HOME" => home, "CONDUIT_CLIENT_HOME" => home} of String => String?)
+      result.stdout.should match(/client home +~$/m)
+
+      ["#{home}2/client", "#{sandbox.root}/backup#{home}/client"].each do |other|
+        result = own_checks(sandbox, {"HOME" => home, "CONDUIT_CLIENT_PATH" => other} of String => String?)
+        result.stdout.should contain("not found at #{other}")
+      end
+    end
+  end
+
   describe "--explain" do
     it "describes the address-translation failure and names the workaround" do
       SpecHelper.sandbox do |sandbox|

@@ -70,11 +70,22 @@ module ConduitVPN
         STDOUT.puts
         checks.each do |result|
           STDOUT.puts "#{result.level.marker}  " \
-                      "#{result.name.ljust(width)}  #{result.detail}"
+                      "#{result.name.ljust(width)}  #{hide_home(result.detail)}"
         end
 
         return status unless status.zero?
         checks.any?(&.level.fail?) ? CLI::FAILURE : CLI::OK
+      end
+
+      # The home folder as ~, so output pasted elsewhere carries no username.
+      private def hide_home(text : String) : String
+        home = ENV["HOME"]?.try(&.rstrip('/'))
+        return text unless home && home.starts_with?('/')
+
+        resolved = ::File.realpath(home) rescue home
+        homes = Regex.union([home, resolved].sort_by { |path| -path.size })
+        # Not after what may end a folder's name: a backup's copy isn't HOME.
+        text.gsub(/(?<![\p{L}\p{M}\p{N}._~\/)-])#{homes}(?=\/|$|[\n,;:)'"])/, "~")
       end
 
       # Reported whether or not it is a problem, so this command's output has

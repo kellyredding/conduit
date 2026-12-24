@@ -145,10 +145,8 @@ conduit-vpn doctor    # the install, client binary, client home, addressing, pro
 conduit-vpn status    # every profile and its state
 ```
 
-`doctor`'s checks of the client report counts and never profile names, and its
-checks of the install, above them, print `~` for your home folder. Its
-`client home` line still names that path in full, and so your username: leave it
-out of anything you paste somewhere public.
+`doctor`'s checks of the client report counts and never profile names, and
+they, like its checks of the install above them, print `~` for your home folder.
 
 ## Troubleshooting
 
