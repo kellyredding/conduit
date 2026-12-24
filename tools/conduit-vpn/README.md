@@ -18,9 +18,9 @@ involved.
 |---|---|
 | `status` | Every profile and its connection state, one line each. `--json` for machine output |
 | `config` | Read and write settings. `get`, `set`, `unset`, `describe`, `example` |
-| `doctor` | Whether this machine is set up correctly, and whether the install matches its record. `--explain` describes the addressing failure |
-| `update` | Install the latest release of the CLI and the app. `--version X.Y.Z`, `--local [PATH]` for a checkout, `--preview`, `--force` |
-| `version` | The `conduit-vpn` version |
+| `doctor` | Whether the install matches its record (ReleaseKit's checks, also `update --doctor`), then whether this machine is set up correctly. `--explain` describes the addressing failure |
+| `update` | Install the latest release of the CLI and the app. `--version X.Y.Z`, `--local [PATH]` for a checkout, `--preview`, `--force`; `update help` has the rest |
+| `version` | The program's name and version, `conduit-vpn X.Y.Z` |
 
 **Client commands Conduit adds to.** Every flag the client accepts still works,
 and without Conduit's own flags the behaviour is the client's:
@@ -120,6 +120,7 @@ does not take effect is otherwise a long hunt.
 ## Data
 
 - `~/.conduit/bin/conduit-vpn` — installed binary, symlinked onto `~/.local/bin`
+- `~/.conduit/bin/releasekit-update` — what `update` and `doctor` run, never linked
 - `~/.conduit/config.json` — settings, shared with the app. Created on first change
 - `~/.conduit/config.example.json` — written at install, never read back
 - `~/.conduit/installed-manifest.json` — what `install.sh` last installed;

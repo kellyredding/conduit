@@ -43,8 +43,9 @@ make cli-install
 - `~/.conduit/config.example.json` — every setting documented; never read back
 
 Make sure `~/.local/bin` is on your `PATH`. This binary is unsigned and replaces
-any installed release's, so `conduit-vpn doctor` reports it as not the recorded
-build until the next `conduit-vpn update`.
+any installed release's, so `conduit-vpn doctor` reports it as changed until the
+next `conduit-vpn update --force`. With no release installed there is no update
+helper beside it, so `update` and `doctor` say to install Conduit first.
 
 ## 2. Build the app
 
@@ -61,8 +62,37 @@ Installing a checkout, `conduit-vpn update --local`, packages it with
 `bin/package` and installs it with `install.sh --from`. Packaging signs with the
 release identity (its certificate's common name is `Conduit Release Signing`),
 which only the maintainer holds, and `install.sh` installs nothing signed
-otherwise; `bin/package --local --sign adhoc` checks that packaging works, and
-its archive cannot be installed.
+otherwise. `make install-test` checks packaging and installing without it: an
+ad hoc package, installed in a throwaway home.
+
+`ConduitApp/project.yml` is the source of truth for the Xcode project.
+`xcodegen` regenerates it on every build and the `.xcodeproj` is not tracked, so
+never edit it by hand and never call `xcodebuild` directly — the Makefile pins
+`-derivedDataPath build` to keep output out of Xcode's global DerivedData, and
+keeps your shell's credentials out of what Xcode saves there.
+
+Conduit is a menu-bar accessory: no Dock icon, no window, no `⌘-Tab` entry. Look
+for the bolt in the menu bar. It is deliberately **not** `LSUIElement`, because
+that key would also hide it from Launch Services and make it impossible to find
+after a rebuild; the app sets `.accessory` at launch instead.
+
+## Packaging and releasing
+
+`bin/package`, `bin/release`, `bin/signing-identity`, `install.sh` and
+`conduit-vpn update` are
+[ReleaseKit](https://github.com/kellyredding/ReleaseKit)'s, vendored in
+`vendor/ReleaseKit/` and never edited there. Its README says how each works;
+Conduit keeps only:
+
+- `releasekit.conf` — installs and updates fetch with `curl`
+- `install.app.sh` — the installer's names, the certificate every install is
+  held to, and writing `config.example.json`. `install.sh` is assembled from
+  it: run `vendor/ReleaseKit/bin/assemble` after an edit
+- `bin/lib/app.sh` and `bin/lib/signing-env.sh` — the identifiers it signs as,
+  and the names of the signing variables below
+- `bin/package` — the two builds
+- `bin/release` — the checks a release runs, the disclosure audit on every run,
+  and the client version its description asks for
 
 Signing with the release identity needs two variables naming where it lives in
 1Password. Set them in your own shell profile; the repository names no
@@ -74,18 +104,8 @@ export CONDUIT_SIGNING_OP_ITEM='op://<vault>/<item>'          # the identity's i
 ```
 
 Without either, or with an item that is not `op://VAULT/ITEM`, `bin/package`,
-`bin/release`, `bin/lib/sign-app.sh op` and `bin/signing-identity` refuse
-(exit 2) before doing any work. `--sign adhoc` needs neither.
-
-`ConduitApp/project.yml` is the source of truth for the Xcode project.
-`xcodegen` regenerates it on every build and the `.xcodeproj` is not tracked, so
-never edit it by hand and never call `xcodebuild` directly — the Makefile pins
-`-derivedDataPath build` to keep output out of Xcode's global DerivedData.
-
-Conduit is a menu-bar accessory: no Dock icon, no window, no `⌘-Tab` entry. Look
-for the bolt in the menu bar. It is deliberately **not** `LSUIElement`, because
-that key would also hide it from Launch Services and make it impossible to find
-after a rebuild; the app sets `.accessory` at launch instead.
+`bin/release` and `bin/signing-identity` refuse (exit 2) before doing any work.
+`--sign adhoc` needs neither.
 
 ## The disclosure audit, on a fresh clone
 
@@ -121,12 +141,13 @@ reachable without traversing a symlink or the vendor client refuses to start.
 
 ```bash
 conduit-vpn --version
-conduit-vpn doctor    # client binary, client home, addressing, profiles
+conduit-vpn doctor    # the install, client binary, client home, addressing, profiles
 conduit-vpn status    # every profile and its state
 ```
 
-`doctor` reports counts and never profile names, so its output is safe to paste
-somewhere public.
+`doctor`'s checks of the client report counts and never profile names. Its checks
+of the install, above them, name paths under your home folder, and so your
+username: leave those out of anything you paste somewhere public.
 
 ## Troubleshooting
 
@@ -211,7 +232,7 @@ target against fixtures.
 ### The app does not appear in Spotlight or `open -a Conduit`
 
 `install.sh` registers `~/Applications/Conduit.app` and unregisters copies in
-Xcode build folders, and `conduit-vpn doctor` lists any other registered copy.
+Xcode build folders, and `conduit-vpn doctor` names any other registered copy.
 `conduit-vpn update --force` reinstalls and re-registers. To list what Launch
 Services knows:
 

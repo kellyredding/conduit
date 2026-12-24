@@ -117,13 +117,17 @@ including the release it came from.
 
 ```bash
 conduit-vpn update                   # the latest release
-conduit-vpn update --version 0.1.0   # a particular release
+conduit-vpn update --version X.Y.Z   # a particular release
 conduit-vpn update --preview         # what would change, changing nothing
 ```
 
 An update replaces `~/.conduit/bin/conduit-vpn` and `~/Applications/Conduit.app`
-and leaves your settings alone. It never restarts the app: a running Conduit
-keeps the old build until you quit and reopen it.
+and leaves your settings alone. It never restarts the app: an open Conduit
+runs the old build until you quit and reopen it, and the update says so. No
+tunnel drops either way; the AWS VPN Client's own daemon holds them.
+
+Updates go forward only: 0.1.0 and 0.1.1 came before the update helper every
+release now carries, so neither can be installed again.
 
 ## Building from source
 
@@ -156,6 +160,8 @@ conduit-vpn config unset <key>
 ```bash
 make check                 # CLI gate: disclosure audit + lint + test + build
 make app-check             # app gate: build + smoke checks
+make install-test          # install.sh, in a throwaway home
+make full-check            # all three
 make build                 # CLI + app
 ```
 
@@ -175,7 +181,11 @@ repository names no 1Password account, vault or item, so neither has a
 default; see [SETUP.md](SETUP.md).
 
 Releases are built and published from a Mac with `bin/release`; see
-[`release-notes/`](release-notes/README.md).
+[`release-notes/`](release-notes/README.md). Packaging, signing, releasing,
+installing and updating are
+[ReleaseKit](https://github.com/kellyredding/ReleaseKit)'s, vendored in
+`vendor/ReleaseKit/`; Conduit's own names and hooks for it are listed in
+[SETUP.md](SETUP.md#packaging-and-releasing).
 
 This repository is public and must never describe anyone's particular VPN.
 `make audit` enforces that and runs as part of `make check`; it scans

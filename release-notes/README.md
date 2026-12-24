@@ -12,6 +12,6 @@ description, under "What's new".
 
 The notes are public, so the disclosure rule in `CLAUDE.md` applies to them as
 to the code: no profile names, addresses, identity providers, usernames,
-hostnames or employers, even to describe a fix. `bin/release` runs the
-disclosure audit, with the literal denylist, over this file and over the
-description it publishes, and refuses on any match.
+hostnames or employers, even to describe a fix. Every run of `bin/release`
+runs the disclosure audit, with the literal denylist, over every tracked file,
+this one included, and refuses on any match.

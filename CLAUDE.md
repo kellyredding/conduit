@@ -56,6 +56,14 @@ covering less than it claims. `SETUP.md` documents
   deliberate exception to the general git workflow; do not open PRs here.
 - Kelly releases with `bin/release`. **Agents never tag, publish or push a
   release.** Release notes are public too: the audit covers them.
+- Packaging, signing, releasing, installing and updating are
+  [ReleaseKit](https://github.com/kellyredding/ReleaseKit)'s, vendored in
+  `vendor/ReleaseKit/`, which is **never edited**: `make releasekit-check`
+  refuses a file that differs. Conduit keeps its names and hooks alone:
+  `releasekit.conf`, `install.app.sh`, `bin/lib/app.sh`,
+  `bin/lib/signing-env.sh`, `bin/package` and `bin/release`.
+- `install.sh` is assembled. Edit `install.app.sh`, then run
+  `vendor/ReleaseKit/bin/assemble`.
 - The version lives only in `VERSION`. The CLI reads it at compile time and
   `bin/package` stamps it into the app; never type a version anywhere else.
   `tools/conduit-vpn/shard.yml` repeats the version: change it in the same
@@ -64,28 +72,34 @@ covering less than it claims. `SETUP.md` documents
   there by `install.sh`; `conduit-vpn update --local` installs a checkout.
   Never sign ad hoc for anything installed.
 - Releases are signed with one self-signed identity (its certificate's common
-  name is `Conduit Release Signing`) kept in 1Password. Signing reads its
+  name is `Conduit Release Signing`) kept in 1Password, and pinned by its
+  public certificate, `certificates/release.der`. Signing reads its
   account and item from `CONDUIT_SIGNING_OP_ACCOUNT` and
   `CONDUIT_SIGNING_OP_ITEM` (`op://VAULT/ITEM`), which a maintainer sets in
   their own shell profile. **Neither has a default, and none may be added**:
   the repository names no 1Password account, vault or item. Without them
-  `bin/package` and `bin/release` (signing with op), `sign-app.sh op` and
+  `bin/package` and `bin/release` (signing with op) and
   `bin/signing-identity` refuse with exit 2. Agents never run
   `bin/signing-identity create`; Kelly does.
 
 ## Building
 
 ```bash
-make check       # CLI gate:  audit + lint + test + build
-make app-check   # app gate:  build + sandboxed smoke checks
-make dev         # fast unoptimized CLI binary at tools/conduit-vpn/build/
-make build       # CLI + app
+make check         # CLI gate:  audit + lint + test + build + ReleaseKit's checks
+make app-check     # app gate:  build + sandboxed smoke checks
+make install-test  # install.sh, on an ad hoc package, in a throwaway home
+make full-check    # all three
+make dev           # fast unoptimized CLI binary at tools/conduit-vpn/build/
+make build         # CLI + app
 ```
 
 **`make check` does not cover the app.** It is the audit plus the CLI's gate,
 and `make app-check` is separate — so a change touching both sides needs both
 commands. Running only the first on a Swift change reports success having
 compiled none of it.
+
+Every `xcodebuild` starts behind `$(RK_CLEAN_ENV)`, since Xcode saves the
+environment it is given, credentials included, in its build folder.
 
 Crystal resolves through mise shims, so `crystal` and `shards` are called
 directly. The version is pinned in `.tool-versions`.
