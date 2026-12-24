@@ -54,8 +54,11 @@ covering less than it claims. `SETUP.md` documents
   `development`. Never commit on `main`, not even a version bump.
 - **No pull requests and no review loop** in this repository. That is a
   deliberate exception to the general git workflow; do not open PRs here.
-- Kelly releases with `bin/release`. **Agents never tag, publish or push a
-  release.** Release notes are public too: the audit covers them.
+- Kelly releases with `bin/release`; any agent may run it with `--dry-run` and
+  show the description. It refuses an agent's real release without Kelly's word
+  naming the app, or approval of that version's notes, relayed by the project's
+  lead (see `bin/release --help`). **No other agent tags or publishes.**
+  Release notes are public too: the audit covers them.
 - Packaging, signing, releasing, installing and updating are
   [ReleaseKit](https://github.com/kellyredding/ReleaseKit)'s, vendored in
   `vendor/ReleaseKit/`, which is **never edited**: `make releasekit-check`
