@@ -26,7 +26,7 @@ module ConduitVPN
           case self
           in .pass? then "ok  "
           in .warn? then "warn"
-          in .fail? then "FAIL"
+          in .fail? then "off "
           end
         end
       end
@@ -39,7 +39,7 @@ module ConduitVPN
           return CLI::OK
         end
 
-        Forwarder.doctor(ENTRY)
+        Forwarder.doctor(ENTRY, argv.select("--json"))
       end
 
       # Conduit's own checks, given the status of ReleaseKit's, which this
@@ -66,11 +66,10 @@ module ConduitVPN
           checks << check_profiles(client) if responds.level.pass?
         end
 
-        width = checks.map(&.name.size).max
+        # ReleaseKit's line form, and nothing else: `doctor --json` reads these.
         STDOUT.puts
         checks.each do |result|
-          STDOUT.puts "#{result.level.marker}  " \
-                      "#{result.name.ljust(width)}  #{hide_home(result.detail)}"
+          STDOUT.puts "#{result.level.marker} #{result.name}: #{hide_home(result.detail)}"
         end
 
         return status unless status.zero?

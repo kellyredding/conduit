@@ -18,7 +18,7 @@ involved.
 |---|---|
 | `status` | Every profile and its connection state, one line each. `--json` for machine output |
 | `config` | Read and write settings. `get`, `set`, `unset`, `describe`, `example` |
-| `doctor` | Whether the install matches its record (ReleaseKit's checks, also `update --doctor`), then whether this machine is set up correctly. `--explain` describes the addressing failure |
+| `doctor` | Whether the install matches its record (ReleaseKit's checks, also `update --doctor`), then whether this machine is set up correctly. `--json` for the same checks as one JSON object, with the same exit code. `--explain` describes the addressing failure |
 | `update` | Install the latest release of the CLI and the app. `--version X.Y.Z`, `--local [PATH]` for a checkout, `--preview`, `--force`; `update help` has the rest |
 | `version` | The program's name and version, `conduit-vpn X.Y.Z` |
 

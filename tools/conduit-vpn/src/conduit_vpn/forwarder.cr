@@ -19,9 +19,9 @@ module ConduitVPN
     end
 
     # Runs the helper's doctor, then this program again as `ENTRY STATUS`, for
-    # Conduit's own checks.
-    def doctor(entry : String) : NoReturn
-      hand_over(["doctor", "--own-checks", entry, "Conduit", program])
+    # Conduit's own checks. With --json among WORDS, prints both as JSON.
+    def doctor(entry : String, words : Array(String)) : NoReturn
+      hand_over(["doctor", "--own-checks", entry, "Conduit", program] + words)
     end
 
     private def program : String

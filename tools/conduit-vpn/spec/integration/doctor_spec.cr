@@ -7,6 +7,29 @@ private def own_checks(sandbox : SpecHelper::Sandbox, extra_env : Hash(String, S
   SpecHelper.run(sandbox, [ConduitVPN::Commands::Doctor::ENTRY, status.to_s], extra_env)
 end
 
+# The doctor plain and then with --json, beside a stand-in helper whose one
+# check is ok: the same checks and exit status either way.
+private def json_checks(sandbox : SpecHelper::Sandbox, exit_code : Int32,
+                        extra_env : Hash(String, String?) = {} of String => String?) : Array(JSON::Any)
+  sandbox.respond("list-profiles", %([{"profile-name": "Alpha"}]))
+  program = sandbox.install(%(echo "ok   the install record"; echo "All 1 checks are ok."))
+
+  plain = SpecHelper.run(sandbox, ["doctor"], extra_env, program)
+  result = SpecHelper.run(sandbox, ["doctor", "--json"], extra_env, program)
+
+  {plain.exit_code, result.exit_code}.should eq({exit_code, exit_code})
+  result.stderr.should be_empty
+  report = JSON.parse(result.stdout)
+  report["app"].should eq("Conduit")
+  report["ok"].should eq(exit_code.zero?)
+
+  checks = report["checks"].as_a
+  lines = checks.map { |check| "#{check["level"].as_s.ljust(4)} #{check["detail"]}" }
+  lines.should eq(plain.stdout.lines.select(/^(ok|info|warn|off) /))
+  checks.map(&.["part"].as_s).should eq(["install"] + ["app"] * (checks.size - 1))
+  checks
+end
+
 describe "doctor" do
   it "runs ReleaseKit's doctor beside it, then its own checks" do
     SpecHelper.sandbox do |sandbox|
@@ -31,7 +54,27 @@ describe "doctor" do
 
       result.exit_code.should eq(1)
       result.stdout.should contain("client responds")
-      result.stdout.should_not contain("FAIL")
+      result.stdout.should_not match(/^off/m)
+    end
+  end
+
+  it "prints both parts as JSON with --json" do
+    SpecHelper.sandbox do |sandbox|
+      checks = json_checks(sandbox, exit_code: 0)
+
+      checks.size.should eq(1 + 6)
+      checks.last["detail"].should eq("profiles: 1 installed")
+      checks.none? { |check| check["level"] == "off" }.should be_true
+    end
+  end
+
+  it "says in the JSON which of its own checks is off, exiting 1" do
+    SpecHelper.sandbox do |sandbox|
+      checks = json_checks(sandbox, exit_code: 1,
+        extra_env: {"CONDUIT_CLIENT_PATH" => "/nonexistent/aws-vpn-client"} of String => String?)
+
+      off = checks.select { |check| check["level"] == "off" }
+      off.map(&.["detail"]).should eq(["client binary: not found at /nonexistent/aws-vpn-client"])
     end
   end
 
@@ -47,7 +90,7 @@ describe "doctor" do
       result.stdout.should contain("client binary")
       result.stdout.should contain("client home")
       result.stdout.should contain("2 installed")
-      result.stdout.should_not contain("FAIL")
+      result.stdout.should_not match(/^off/m)
     end
   end
 
@@ -72,8 +115,7 @@ describe "doctor" do
       result = own_checks(sandbox, {"CONDUIT_CLIENT_PATH" => "/nonexistent/aws-vpn-client"} of String => String?)
 
       result.exit_code.should eq(1)
-      result.stdout.should contain("FAIL")
-      result.stdout.should contain("not found")
+      result.stdout.should match(/^off  client binary: not found/m)
     end
   end
 
@@ -87,8 +129,7 @@ describe "doctor" do
       result = own_checks(sandbox)
 
       result.exit_code.should eq(1)
-      result.stdout.should contain("FAIL")
-      result.stdout.should contain("symlink")
+      result.stdout.should match(/^off  client home: .*symlink/m)
     end
   end
 
@@ -115,8 +156,7 @@ describe "doctor" do
       result = own_checks(sandbox)
 
       result.exit_code.should eq(0)
-      result.stdout.should contain("warn")
-      result.stdout.should contain("none installed")
+      result.stdout.should match(/^warn profiles: none installed/m)
     end
   end
 
@@ -168,7 +208,7 @@ describe "doctor" do
     SpecHelper.sandbox do |sandbox|
       result = own_checks(sandbox, {"CONDUIT_CLIENT_PATH" => "/nonexistent/aws-vpn-client"} of String => String?)
 
-      result.stdout.should contain("FAIL")
+      result.stdout.should match(/^off/m)
       result.stdout.should_not contain("client responds")
       sandbox.calls.should be_empty
     end
@@ -195,7 +235,7 @@ describe "doctor" do
       home = (sandbox.root / "me").to_s
 
       result = own_checks(sandbox, {"HOME" => home, "CONDUIT_CLIENT_HOME" => home} of String => String?)
-      result.stdout.should match(/client home +~$/m)
+      result.stdout.should match(/client home: ~$/m)
 
       ["#{home}2/client", "#{sandbox.root}/backup#{home}/client"].each do |other|
         result = own_checks(sandbox, {"HOME" => home, "CONDUIT_CLIENT_PATH" => other} of String => String?)

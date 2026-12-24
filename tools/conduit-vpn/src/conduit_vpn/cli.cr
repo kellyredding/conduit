@@ -37,7 +37,7 @@ module ConduitVPN
     NATIVE_COMMANDS = {
       "status"  => "Show every profile and its connection state  [--json]",
       "config"  => "Read and write settings   [get|set|unset|describe|example]",
-      "doctor"  => "Check that this machine is set up correctly",
+      "doctor"  => "Check that this machine is set up correctly   [--json]",
       "update"  => "Install the latest release  [--version X.Y.Z | --local [PATH]]",
       "version" => "Print the conduit-vpn version",
     }
