@@ -65,8 +65,10 @@ module ConduitVPN
         return Commands::Settings.run(argv[1..])
       when "doctor"
         return Commands::Doctor.run(argv[1..])
+      when Commands::Doctor::ENTRY
+        return Commands::Doctor.own_checks(argv[1]?.try(&.to_i?) || FAILURE)
       when "update"
-        return Commands::Update.run(argv[1..])
+        Forwarder.update(argv[1..])
       when "connect"
         return Commands::Connect.run(argv)
       when "disconnect"
@@ -136,16 +138,6 @@ module ConduitVPN
     # reports it. `exit_code` raises for a signal death.
     def exit_code_for(status : Process::Status) : Int32
       status.exit_code? || status.exit_signal?.try { |signal| 128 + signal.value } || FAILURE
-    end
-
-    def describe_exit(status : Process::Status) : String
-      if code = status.exit_code?
-        "exit #{code}"
-      elsif signal = status.exit_signal?
-        "signal #{signal}"
-      else
-        status.to_s
-      end
     end
 
     private def forward(argv : Array(String)) : Int32
