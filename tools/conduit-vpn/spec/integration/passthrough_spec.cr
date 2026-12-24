@@ -151,7 +151,7 @@ describe "conduit's own commands" do
       result = SpecHelper.run(sandbox, ["--version"])
 
       result.exit_code.should eq(0)
-      result.stdout.strip.should eq(ConduitVPN::VERSION)
+      result.stdout.should eq("conduit-vpn #{ConduitVPN::VERSION}\n")
       sandbox.calls.should be_empty
     end
   end

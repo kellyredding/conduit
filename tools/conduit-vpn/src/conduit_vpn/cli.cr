@@ -57,7 +57,7 @@ module ConduitVPN
         STDOUT.puts usage
         return OK
       when "--version", "-V", "version"
-        STDOUT.puts ConduitVPN::VERSION
+        STDOUT.puts "conduit-vpn #{ConduitVPN::VERSION}"
         return OK
       when "status"
         return Commands::Status.run(argv[1..])
