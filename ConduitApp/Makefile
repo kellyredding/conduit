@@ -7,8 +7,10 @@ APP_NAME       := Conduit
 VERSION        := $(shell cat ../VERSION)
 LSREGISTER     := /System/Library/Frameworks/CoreServices.framework/Versions/Current/Frameworks/LaunchServices.framework/Versions/Current/Support/lsregister
 
-XCODEBUILD     = xcodebuild -project ConduitApp.xcodeproj -derivedDataPath $(DERIVED_DATA) \
-                   MARKETING_VERSION=$(VERSION)
+# Xcode saves the environment it is given in its build folder, so clean-env
+# leaves the shell's credentials out of it.
+XCODEBUILD     = ../bin/clean-env xcodebuild -project ConduitApp.xcodeproj \
+                   -derivedDataPath $(DERIVED_DATA) MARKETING_VERSION=$(VERSION)
 
 .PHONY: all generate build release clean smoke check
 
