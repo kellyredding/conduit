@@ -23,7 +23,9 @@ layers: structural patterns in `scripts/check-disclosure.sh`, which describe
 the *shape* of a leak and so catch cases nobody anticipated; and a literal
 denylist kept deliberately outside the repository, since a committed list of
 forbidden strings would be the disclosure it prevents. Point at it with
-`CONDUIT_DENYLIST`, or leave it at `~/.conduit/denylist.txt`.
+`CONDUIT_DENYLIST`, or leave it at `~/.conduit/denylist.txt`. It prints only
+the file, line and kind of a match, never the text, and refuses (exit 2) when
+a search fails: only "searched, nothing found" is clean.
 
 **The audit scans git-*tracked* files only.** A new file is invisible to it
 until staged, so writing one, running `make audit`, and reading "clean" proves

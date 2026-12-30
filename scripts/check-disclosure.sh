@@ -25,8 +25,12 @@
 #      One extended-regex pattern per line; blank lines and #-comments are
 #      ignored. Matching is case-insensitive.
 #
+# A finding prints only the file, the line and the kind of match, never the
+# text: printed here, it would land in a log or an agent's transcript.
+#
 # Scans git-tracked files only, so build output and scratch files are out of
-# scope. Exit 1 on any match.
+# scope. Exit 1 on any match, 2 on bad usage or a search that failed: only
+# "searched, nothing found" is clean.
 #
 #   scripts/check-disclosure.sh --file PATH...
 #
@@ -35,15 +39,22 @@
 
 set -euo pipefail
 
+# Says why nothing was proved. Never quote an argument, a pattern or a path from
+# the environment here: any of them can hold the thing being kept out.
+cn_refuse() { echo "check-disclosure.sh: $1" >&2; exit 2; }
+
 files=()
 if [ "${1:-}" = "--file" ]; then
   shift
-  [ "$#" -gt 0 ] || { echo "check-disclosure.sh: --file needs at least one path" >&2; exit 2; }
+  [ "$#" -gt 0 ] || cn_refuse "--file needs at least one path"
   for path in "$@"; do
-    [ -f "$path" ] || { echo "check-disclosure.sh: no such file: $path" >&2; exit 2; }
+    [ -f "$path" ] || cn_refuse "--file path $((${#files[@]} + 1)) is not a file"
     files+=("$(cd "$(dirname "$path")" && pwd)/$(basename "$path")")
   done
+elif [ "$#" -gt 0 ]; then
+  cn_refuse "usage: scripts/check-disclosure.sh [--file PATH...]"
 fi
+command -v rg >/dev/null || cn_refuse "ripgrep (rg) is not installed"
 
 cd "$(git rev-parse --show-toplevel)"
 
@@ -58,76 +69,82 @@ cn_scanned_files() {
   fi
 }
 
-# Report matches for one rule. Non-fatal individually so a single run
-# surfaces every problem rather than only the first.
-scan() {
-  local label="$1" pattern="$2"
-  shift 2
+cn_search_failed() {
+  cn_refuse "the search for \"$1\" failed, so nothing is proved clean. Is a tracked file missing or unreadable, or a denylist pattern invalid?"
+}
 
-  local hits
-  hits=$(cn_scanned_files \
-    | xargs -0 rg --no-messages --with-filename --line-number \
-        --ignore-case --regexp "$pattern" -- 2>/dev/null \
-    | rg -v "^$SELF:" || true)
+# Every match as PATH, LINE and TEXT with \x1f between, ignoring case. rg exits
+# 1 for no match and higher for a failure, which xargs would blur, so only a
+# failure is passed on. rg's own message is dropped: it can quote a pattern.
+cn_matches() {
+  cn_scanned_files | xargs -0 sh -c 'rg "$@" || [ "$?" -eq 1 ]' sh \
+    --no-config --no-heading --with-filename --line-number --color never \
+    --field-match-separator '\x1f' --ignore-case "$@" -- 2>/dev/null
+}
 
-  # Apply per-rule allowances (well-known non-identifying values).
-  local allow
-  for allow in "$@"; do
-    hits=$(printf '%s\n' "$hits" | rg -v -F "$allow" || true)
-  done
+# rg over stdin, where no line left is a fine result and a failure is not.
+cn_filter() { rg --no-config --color never "$@" - 2>/dev/null || [ "$?" -eq 1 ]; }
 
+# cn_matches lines down to PATH:LINE, once each.
+cn_locations() {
+  LC_ALL=C awk -F '\037' 'NF > 1 { print $1 ":" $2; next } NF' | LC_ALL=C sort -u
+}
+
+# Non-fatal individually, so a single run surfaces every problem rather than
+# only the first.
+cn_report() {
+  local label="$1" hits="$2"
   [ -z "$hits" ] && return 0
   found=1
   printf '\n  %s\n' "$label"
   printf '%s\n' "$hits" | sed 's/^/    /'
 }
 
-# Like scan, but each match is judged alone, so a placeholder cannot hide a
-# real value on the same line: an allowance must match the whole matched text
-# (case-sensitive unless it starts with (?i)). Reports file and line only.
+# scan_each LABEL PATTERN [ALLOW...]
+#
+# Each match is judged alone, so an allowed value cannot hide a real one on the
+# same line: an allowance must match the whole matched text (case-sensitive
+# unless it starts with (?i)).
 scan_each() {
-  local label="$1" pattern="$2"
+  local label="$1" pattern="$2" hits allow
   shift 2
 
-  local hits allow
-  hits=$(cn_scanned_files \
-    | xargs -0 rg --no-messages --with-filename --line-number --only-matching \
-        --ignore-case --regexp "$pattern" -- 2>/dev/null \
-    | rg -v "^$SELF:" || true)
+  hits=$(cn_matches --only-matching --regexp "$pattern" | cn_filter -v "^$SELF\x1f") \
+    || cn_search_failed "$label"
   for allow in "$@"; do
-    hits=$(printf '%s\n' "$hits" | rg -v "^[^:]*:[0-9]+:(?:${allow})\$" || true)
+    hits=$(printf '%s\n' "$hits" | cn_filter -v "^[^\x1f]*\x1f[0-9]+\x1f(?:${allow})\$") \
+      || cn_search_failed "$label"
   done
-  hits=$(printf '%s\n' "$hits" | rg -v '^$' | sed -E 's/^([^:]*:[0-9]+):.*$/\1/' | sort -u || true)
-
-  [ -z "$hits" ] && return 0
-  found=1
-  printf '\n  %s\n' "$label"
-  printf '%s\n' "$hits" | sed 's/^/    /'
+  hits=$(printf '%s\n' "$hits" | cn_locations) || cn_search_failed "$label"
+  cn_report "$label" "$hits"
 }
 
 if [ "${#files[@]}" -gt 0 ]; then
-  echo "disclosure audit: ${files[*]}"
+  echo "disclosure audit: ${#files[@]} file(s)"
 else
   echo "disclosure audit"
 fi
 
 # A dotted quad is almost never legitimate in source here. Loopback, the
 # unspecified address, and the broadcast address are the exceptions.
-scan "network address literal" \
+scan_each "network address literal" \
   '\b[0-9]{1,3}(\.[0-9]{1,3}){3}\b' \
-  '0.0.0.0' '127.0.0.1' '255.255.255.255'
+  '0\.0\.0\.0' '127\.0\.0\.1' '255\.255\.255\.255'
 
-scan "routed range (CIDR)" \
+scan_each "routed range (CIDR)" \
   '\b[0-9]{1,3}(\.[0-9]{1,3}){3}/[0-9]{1,2}\b'
 
-# The author's own address is intentional in package metadata.
-scan "email address" \
-  '[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}' \
-  'kellyredding.com'
+# The author's own address is intentional in the package metadata, so it is read
+# from there. Any other is a finding, on the same line or the same domain too.
+email='[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}'
+author=$(cn_filter --only-matching --ignore-case --max-count 1 "$email" < tools/conduit-vpn/shard.yml) \
+  || cn_refuse "could not read the author's address from tools/conduit-vpn/shard.yml"
+author="${author//./[.]}"
+scan_each "email address" "$email" "(?i)${author//+/[+]}"
 
-scan "cloud account identifier" '\b[0-9]{12}\b'
-scan "cloud resource name"      'arn:[a-z-]*:'
-scan "internal hostname"        '\.(internal|corp|intranet)\b'
+scan_each "cloud account identifier" '\b[0-9]{12}\b'
+scan_each "cloud resource name"      'arn:[a-z-]*:'
+scan_each "internal hostname"        '\.(internal|corp|intranet)\b'
 
 # Where the signing key lives is the maintainer's own business. The match stops
 # at the vault; a placeholder vault is all capitals, <anything>, Example...,
@@ -143,37 +160,33 @@ scan_each "1Password account address that is not a placeholder" \
 
 # Layer 2: the literal list, kept outside the repository.
 DENYLIST="${CONDUIT_DENYLIST:-}"
+shown="\$CONDUIT_DENYLIST"
 if [ -z "$DENYLIST" ]; then
   if [ -f "$HOME/.conduit/denylist.txt" ]; then
     DENYLIST="$HOME/.conduit/denylist.txt"
+    shown=\~/.conduit/denylist.txt
   elif [ -f "denylist.txt" ]; then
     DENYLIST="denylist.txt"
+    shown="./denylist.txt"
   fi
 fi
 
+# `rg --file` takes every line as a pattern — it has no notion of comments,
+# and a blank line is a pattern matching everything. Strip both before
+# handing the file over, or the denylist reports the entire repository.
+compiled=$(mktemp)
+trap 'rm -f "${compiled:?}"' EXIT
 if [ -n "$DENYLIST" ] && [ -f "$DENYLIST" ]; then
-  # `rg --file` takes every line as a pattern — it has no notion of comments,
-  # and a blank line is a pattern matching everything. Strip both before
-  # handing the file over, or the denylist reports the entire repository.
-  compiled=$(mktemp)
-  trap 'rm -f "$compiled"' EXIT
-  rg -v '^[[:space:]]*(#|$)' "$DENYLIST" > "$compiled" || true
+  [ -r "$DENYLIST" ] || cn_refuse "could not read the denylist, $shown"
+  cn_filter -v '^[[:space:]]*(#|$)' < "$DENYLIST" > "$compiled" \
+    || cn_refuse "could not read the denylist, $shown"
+fi
 
-  if [ -s "$compiled" ]; then
-    hits=$(cn_scanned_files \
-      | xargs -0 rg --no-messages --with-filename --line-number \
-          --ignore-case --file "$compiled" -- 2>/dev/null \
-      | rg -v "^$SELF:" || true)
-  else
-    hits=""
-  fi
-
-  if [ -n "$hits" ]; then
-    found=1
-    printf '\n  denylisted term\n'
-    printf '%s\n' "$hits" | sed 's/^/    /'
-  fi
-  echo "  denylist: $DENYLIST"
+if [ -s "$compiled" ]; then
+  hits=$(cn_matches --file "$compiled" | cn_filter -v "^$SELF\x1f" | cn_locations) \
+    || cn_search_failed "denylisted term"
+  cn_report "denylisted term" "$hits"
+  echo "  denylist: $shown"
 else
   # Refusing here rather than warning. A guard that quietly covers less than
   # it claims is worse than no guard: the structural layer alone would still
@@ -184,7 +197,8 @@ else
 FAILED — no literal denylist found.
 
 The structural checks ran, but the terms that must never appear verbatim live
-outside this repository and none was located. Looked for, in order:
+outside this repository and none was located, or the list found has no terms.
+Looked for, in order:
   $CONDUIT_DENYLIST, ~/.conduit/denylist.txt, ./denylist.txt
 
 On a configured machine the file is a symlink into the sync tree. To restore:
