@@ -4,7 +4,7 @@ description: |
   Command-line client for AWS Client VPN — companion to Conduit.app.
 
 authors:
-  - Kelly Redding <kelly@kellyredding.com>
+  - Kelly Redding
 
 targets:
   conduit-vpn:
