@@ -5,15 +5,23 @@ private AUDIT = File.expand_path("../../../../scripts/check-disclosure.sh", __DI
 # Made up, and joined here so the audit does not refuse this file.
 private AUTHOR   = "author@" + "example.com"
 private STRANGER = "stranger@" + "example.com"
+private VAULT    = "op:/" + "/"
 
-# Runs the audit over a throwaway repository holding notes.txt, whose package
-# metadata names AUTHOR and whose denylist holds one word, zebrafish.
-private def audit(notes : String, args : Array(String) = [] of String, path : String? = ENV["PATH"]?) : SpecHelper::Result
+# The SHA-256 of AUTHOR, which stands in for the real one's.
+private AUTHOR_SHA256 = "b0eda69977c26118feff17875d53376006568bcbcde5ca0c916d01f05c281436"
+
+# Runs the audit, allowing AUTHOR, over a throwaway repository holding
+# notes.txt, whose package metadata names METADATA and whose denylist holds one
+# word, zebrafish.
+private def audit(notes : String, args : Array(String) = [] of String, path : String? = ENV["PATH"]?,
+                  metadata : String = AUTHOR) : SpecHelper::Result
   SpecHelper.sandbox do |sandbox|
     repo = sandbox.root / "repo"
-    SpecHelper.write_executable(repo / "scripts" / "check-disclosure.sh", File.read(AUDIT))
+    script = File.read(AUDIT).sub(/^AUTHOR_SHA256="[0-9a-f]{64}"$/m, %(AUTHOR_SHA256="#{AUTHOR_SHA256}"))
+    script.should contain(AUTHOR_SHA256)
+    SpecHelper.write_executable(repo / "scripts" / "check-disclosure.sh", script)
     Dir.mkdir_p(repo / "tools" / "conduit-vpn")
-    File.write(repo / "tools" / "conduit-vpn" / "shard.yml", "authors:\n  - Made Up <#{AUTHOR}>\n")
+    File.write(repo / "tools" / "conduit-vpn" / "shard.yml", "authors:\n  - Made Up <#{metadata}>\n")
     File.write(repo / "notes.txt", notes)
     File.write(sandbox.root / "denylist.txt", "zebrafish\n")
     Process.run("git", ["init", "-q", repo.to_s]).success?.should be_true
@@ -47,6 +55,22 @@ describe "the disclosure audit" do
     result.exit_code.should eq(1)
     result.stdout.should contain("  email address\n    notes.txt:1\n")
     result.stdout.should_not contain("@")
+  end
+
+  it "finds another address in the package metadata" do
+    result = audit("fine\n", metadata: STRANGER)
+    result.exit_code.should eq(1)
+    result.stdout.should contain("  email address\n    tools/conduit-vpn/shard.yml:2\n")
+    result.stdout.should_not contain("@")
+  end
+
+  it "allows ReleaseKit's vault variables by exact name, and no other" do
+    audit("#{VAULT}$rkkn_vault_id/x #{VAULT}$rkkn_vault_name/x #{VAULT}$rksi_vault/x\n").exit_code.should eq(0)
+
+    result = audit("#{VAULT}$rksi_vault/x\n#{VAULT}$rksi_vaults/x\n#{VAULT}$rksi_vault/x #{VAULT}Zebra/x\n")
+    result.exit_code.should eq(1)
+    result.stdout.should contain("not a placeholder\n    notes.txt:2\n    notes.txt:3\n")
+    result.stdout.should_not contain("Zebra")
   end
 
   it "prints where a denylisted term is, never the line" do

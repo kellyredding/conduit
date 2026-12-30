@@ -134,13 +134,24 @@ scan_each "network address literal" \
 scan_each "routed range (CIDR)" \
   '\b[0-9]{1,3}(\.[0-9]{1,3}){3}/[0-9]{1,2}\b'
 
-# The author's own address is intentional in the package metadata, so it is read
-# from there. Any other is a finding, on the same line or the same domain too.
+# Every commit carries its author's address, so that one is allowed. It is kept
+# as the SHA-256 of its lower-case form: written out, this would be one more
+# copy of it, and read from another file, whatever that file held would pass.
+# Any other is a finding, on the same line or the same domain too.
+AUTHOR_SHA256="829655648cad429097e3e261156537687a21f37167be725befcc5c5b4ce0f1e0"
 email='[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}'
-author=$(cn_filter --only-matching --ignore-case --max-count 1 "$email" < tools/conduit-vpn/shard.yml) \
-  || cn_refuse "could not read the author's address from tools/conduit-vpn/shard.yml"
+addresses=$(cn_matches --only-matching --regexp "$email" \
+  | LC_ALL=C awk -F '\037' '{ print tolower($3) }' | LC_ALL=C sort -u) \
+  || cn_search_failed "email address"
+author=""
+while IFS= read -r address; do
+  [ -n "$address" ] || continue
+  digest=$(printf '%s' "$address" | shasum -a 256 2>/dev/null) \
+    || cn_refuse "could not take the digest of an email address (is shasum installed?)"
+  if [ "${digest%% *}" = "$AUTHOR_SHA256" ]; then author="$address"; fi
+done <<< "$addresses"
 author="${author//./[.]}"
-scan_each "email address" "$email" "(?i)${author//+/[+]}"
+scan_each "email address" "$email" ${author:+"(?i)${author//+/[+]}"}
 
 scan_each "cloud account identifier" '\b[0-9]{12}\b'
 scan_each "cloud resource name"      'arn:[a-z-]*:'
@@ -148,12 +159,13 @@ scan_each "internal hostname"        '\.(internal|corp|intranet)\b'
 
 # Where the signing key lives is the maintainer's own business. The match stops
 # at the vault; a placeholder vault is all capitals, <anything>, Example...,
-# or the start of a regular expression (the signing scripts' own checks).
+# the start of a regular expression (the signing scripts' own checks), or one of
+# three variables, by exact name, that ReleaseKit's scripts fill as they run.
 scan_each "1Password reference to a vault that is not a placeholder" \
   'op://([^/\s"'"'"'`)\]},][^/"'"'"'`)\]},]*)?' \
-  'op://([A-Z]+|<[^>]*>|…|Example[^/]*|[\[(].*)?'
+  'op://([A-Z]+|<[^>]*>|…|Example[^/]*|[\[(].*|[$](rkkn_vault_id|rkkn_vault_name|rksi_vault))?'
 
-# A sign-in address names an account, even the common my.1password.com.
+# A sign-in address names an account, even the common one that starts with my.
 scan_each "1Password account address that is not a placeholder" \
   '(<[^>[:space:]]*>|[a-z0-9][a-z0-9_-]*)\.1password\.(com|eu|ca)' \
   '(?i)(example|<[^>]*>)\.1password\.(com|eu|ca)'
