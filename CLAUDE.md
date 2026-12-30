@@ -15,6 +15,7 @@ configuration, or commit messages:
   OS when they need to be displayed.
 - Identity-provider names, single-sign-on endpoints, or account identifiers.
 - Usernames, hostnames, or employer names.
+- Home folder paths, or 1Password IDs. An example path is `/Users/<name>`.
 
 Spec fixtures use invented profile names: `Alpha`, `Bravo`, `Charlie`, `Delta`.
 

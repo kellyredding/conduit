@@ -29,6 +29,13 @@ rk_disclosure_kinds() {
   rk_disclosure_kind "1Password account address that is not a placeholder" "" \
     '(<[^>[:space:]]*>|[a-z0-9][a-z0-9_-]*)\.1password\.(com|eu|ca)' \
     '(?i)(example|<[^>]*>)\.1password\.(com|eu|ca)'
+  # The shape of a 1Password ID. The last two allowed are pieces of the base64
+  # program in ReleaseKit's forwarder test.
+  rk_disclosure_kind "26-character ID" "" '\b[a-z0-9]{26}\b' \
+    '[A-Za-z]+' '[a]gIqPP72ciiDIufa8k2Vtaklxs' '[3]5ps3VFspWUdm8P1VtdHx7JFe0'
+  rk_disclosure_homes "home folder" 'me' 'you' 'someone' 'Shared'
+  # ReleaseKit's rule takes /Users only in that case, and macOS takes any.
+  rk_disclosure_kind "home folder" "" '/[U]sers/[^/\s"'"'"'`)]+' '/[U]sers/(me|you|someone|Shared|<[^>]*>)'
 }
 
 rk_disclosure_advice() {

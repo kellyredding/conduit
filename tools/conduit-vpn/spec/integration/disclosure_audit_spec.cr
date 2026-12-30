@@ -16,6 +16,13 @@ private FINDS = {
   "1Password account address that is not a placeholder" => [
     "my" + ".1password.com", "zebra" + ".1password.eu",
   ],
+  "26-character ID" => ["k7m2q9x4w8r3t6y1z5" + "b0n7c2v9"],
+  "home folder"     => [
+    "read from /Users" + "/zebra/notes",
+    "[notes](https://example.test/Users" + "/zebra/notes)",
+    "/home" + "/zebra/notes",
+    "/users" + "/zebra/notes",
+  ],
 }
 
 private ALLOWED = [
@@ -23,15 +30,22 @@ private ALLOWED = [
   "op://VAULT/ITEM", "op://<vault>/<item>", "op://…/x", "op://Example Vault/x", "op://[^/]+/x", "op://(.+)/x",
   "op://$rkkn_vault_id/x", "op://$rkkn_vault_name/x", "op://$rksi_vault/x",
   "example.1password.com", "<account>.1password.ca",
+  "/Users/me/x", "/Users/you", "/Users/someone/x", "/Users/Shared/x", "/Users/<name>/x", "/home/me/x",
+  "allowsNonnumericFormatting", "agIqPP72ciiDIufa8k2Vtaklxs", "35ps3VFspWUdm8P1VtdHx7JFe0",
 ]
 
 # Runs the audit over a throwaway repository holding NOTES, in a home folder
-# whose private list holds LIST.
-private def audit(notes : String, list : String = "zebrafish", named : String? = nil) : SpecHelper::Result
+# whose private list holds LIST. FILE is one more file in it, by that name.
+private def audit(notes : String, list : String = "zebrafish", named : String? = nil,
+                  file : String? = nil) : SpecHelper::Result
   SpecHelper.sandbox do |sandbox|
     repo = sandbox.root / "repo"
     SpecHelper.write_executable(repo / "scripts" / "check-disclosure.sh", File.read(AUDIT))
     File.write(repo / "notes.txt", notes)
+    if file
+      Dir.mkdir_p((repo / file).parent)
+      File.write(repo / file, "fine\n")
+    end
     Dir.mkdir_p(sandbox.root / ".conduit")
     File.write(sandbox.root / ".conduit" / "denylist.txt", "#{list}\n")
     File.write(sandbox.root / "named.txt", "#{named}\n")
@@ -58,6 +72,13 @@ describe "the disclosure audit" do
       result.stdout.should contain("\n  #{kind}\n#{places}")
       texts.each { |text| result.stdout.should_not contain(text) }
     end
+  end
+
+  it "finds a home folder in a file's name, and gives the file by its number" do
+    result = audit("fine\n", file: "Users/zebra/settings.txt")
+    result.exit_code.should eq(1)
+    result.stdout.should contain("\n  home folder\n    file 1: its name\n")
+    result.stdout.should_not contain("zebra")
   end
 
   it "allows its placeholders, and the addresses that name no network" do
