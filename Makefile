@@ -1,4 +1,4 @@
-.PHONY: all audit check build dev test lint format clean wiring-check \
+.PHONY: all audit hooks check build dev test lint format clean wiring-check \
         cli-build cli-check cli-dev cli-test cli-lint cli-format cli-install cli-clean \
         app-build app-smoke app-check app-release app-clean
 
@@ -43,6 +43,11 @@ wiring-check:
 # commit, so the only useful time to catch one is before it is committed.
 audit:
 	./scripts/check-disclosure.sh
+
+# Turns on the hooks in .githooks/, which run the audit at each commit and push.
+# Once per checkout.
+hooks:
+	git config core.hooksPath .githooks
 
 # --- Crystal CLI ---
 

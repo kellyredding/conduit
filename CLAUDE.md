@@ -44,6 +44,9 @@ disk. It doesn't read commit messages or authors:
 `scripts/check-disclosure.sh --commits HEAD --not origin/development` reads
 those of a branch, with all that each commit adds.
 
+Run `make hooks` once in each checkout: its hooks then read what is staged, each
+commit's message, and every commit, branch and tag a push sends.
+
 A leak that reaches a commit is not fixable by a follow-up commit — git keeps
 the object. Run the audit before committing, not after.
 

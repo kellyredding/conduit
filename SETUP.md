@@ -140,6 +140,12 @@ A line `allowed: TEXT` in that list excuses those very words. To check commits
 before they are published (`scripts/check-disclosure.sh --commits`), it needs
 one for their author, `allowed: Name <address>`.
 
+`make hooks` turns on git hooks that run the same check at each commit and push.
+They are optional unless you maintain Conduit. With no list,
+`RK_NO_PRIVATE_LIST=1 git commit` lets a commit through on the structural checks
+alone; a push is refused without one, so leave the hooks off if you push from
+such a clone (`git config --unset core.hooksPath`).
+
 If you keep the file in a synced directory, symlink the **file** into
 `~/.conduit/` — never the directory itself. `~/.conduit/client-home` has to be
 reachable without traversing a symlink or the vendor client refuses to start.
