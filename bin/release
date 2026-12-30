@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 # Releases Conduit over ReleaseKit's release-core.sh (vendor/ReleaseKit), which
 # says how it is run (bin/release --help). Conduit's own part: which checks it
-# runs, the disclosure audit on every run, and what the description says it
-# needs. A signer with an approval source exports RK_APPROVAL_SOURCE_PATH in
-# their own profile; Conduit names none.
+# runs, and what the description says it needs. A signer with an approval source
+# exports RK_APPROVAL_SOURCE_PATH in their own profile; Conduit names none.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -15,12 +14,6 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 RK_RELEASE_GATES="check app-check"
 # shellcheck disable=SC2034 # read by ReleaseKit's release-core.sh
 RK_VERSION_CHECK="tools/conduit-vpn/shard.yml"
-
-# The audit again, whatever a gate's record or a reused archive spares: its list
-# is outside the tree and may have grown since. Never waived: ReleaseKit doesn't
-# look for RK_GATE_VARIABLES over a reused archive, so both are unset here.
-# shellcheck disable=SC2329 # called by ReleaseKit's release-core.sh
-rk_verify() { env -u CONDUIT_DENYLIST -u CONDUIT_ALLOW_NO_DENYLIST "$root/scripts/check-disclosure.sh"; }
 
 # shellcheck disable=SC2329 # called by ReleaseKit's release-core.sh
 rk_description_preamble() { echo "Needs the AWS VPN Client 6.0 or later."; }

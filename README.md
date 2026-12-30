@@ -188,11 +188,10 @@ installing and updating are
 [SETUP.md](SETUP.md#packaging-and-releasing).
 
 This repository is public and must never describe anyone's particular VPN.
-`make audit` enforces that and runs as part of `make check`; it scans
-git-*tracked* files, so a new file is invisible to it until staged.
-[SETUP.md](SETUP.md) explains the denylist a fresh clone does not have, and
-`CLAUDE.md` carries the full rule along with the client behaviours that shape
-the code.
+`make audit` enforces that and runs as part of `make check`; it reads every
+file git doesn't ignore, new ones included. [SETUP.md](SETUP.md) explains the
+denylist a fresh clone does not have, and `CLAUDE.md` carries the full rule
+along with the client behaviours that shape the code.
 
 ## License
 

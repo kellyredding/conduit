@@ -26,24 +26,30 @@ Knowledge about one deployment stays outside this repository. Whatever
 documents the deployment owns it; Conduit owns the mechanism.
 
 `make audit` enforces this and runs as part of `make check`. It has two
-layers: structural patterns in `scripts/check-disclosure.sh`, which describe
-the *shape* of a leak and so catch cases nobody anticipated; and a literal
-denylist kept deliberately outside the repository, since a committed list of
-forbidden strings would be the disclosure it prevents. Point at it with
-`CONDUIT_DENYLIST`, or leave it at `~/.conduit/denylist.txt`. It prints only
-the file, line and kind of a match, never the text, and refuses (exit 2) when
-a search fails: only "searched, nothing found" is clean.
+layers: structural patterns in `scripts/check-disclosure.app.sh`, which
+describe the *shape* of a leak and so catch cases nobody anticipated; and a
+literal denylist kept deliberately outside the repository, since a committed
+list of forbidden strings would be the disclosure it prevents. Point at it
+with `CONDUIT_DENYLIST`, or leave it at `~/.conduit/denylist.txt`. It prints
+only the file, line and kind of a match, never the text, and refuses (exit 2)
+when a search fails: only "searched, nothing found" is clean.
 
-**The audit scans git-*tracked* files only.** A new file is invisible to it
-until staged, so writing one, running `make audit`, and reading "clean" proves
-nothing at all. Stage first, then audit.
+**A listed word is taken out, and never added to any file in the repository.**
+Only an `allowed:` line in the denylist itself excuses one. Allowing a value in
+`scripts/check-disclosure.app.sh` is only for a false positive found by its
+shape.
+
+The audit reads every file git doesn't ignore, new ones included, as it is on
+disk. It doesn't read commit messages or authors:
+`scripts/check-disclosure.sh --commits HEAD --not origin/development` reads
+those of a branch, with all that each commit adds.
 
 A leak that reaches a commit is not fixable by a follow-up commit — git keeps
 the object. Run the audit before committing, not after.
 
 On a fresh clone the denylist is absent and the audit refuses rather than
-covering less than it claims. `SETUP.md` documents
-`CONDUIT_ALLOW_NO_DENYLIST=1` for that case.
+covering less than it claims. `SETUP.md` documents `RK_NO_PRIVATE_LIST=1` for
+that case.
 
 ## Branches and releases
 
@@ -63,9 +69,10 @@ covering less than it claims. `SETUP.md` documents
   [ReleaseKit](https://github.com/kellyredding/ReleaseKit)'s, vendored in
   `vendor/ReleaseKit/`, which is **never edited**: `make releasekit-check`
   refuses a file that differs. Conduit keeps its names and hooks alone:
-  `releasekit.conf`, `install.app.sh`, `bin/lib/app.sh`,
-  `bin/lib/signing-env.sh`, `bin/package` and `bin/release`.
-- `install.sh` is assembled. Edit `install.app.sh`, then run
+  `releasekit.conf`, `install.app.sh`, `scripts/check-disclosure.app.sh`,
+  `bin/lib/app.sh`, `bin/lib/signing-env.sh`, `bin/package` and `bin/release`.
+- `install.sh` and `scripts/check-disclosure.sh` are assembled. Edit
+  `install.app.sh` or `scripts/check-disclosure.app.sh`, then run
   `vendor/ReleaseKit/bin/assemble`.
 - The version lives only in `VERSION`, repeated in `tools/conduit-vpn/shard.yml`
   by a bump; a spec keeps the two in step. The CLI reads it at compile time and

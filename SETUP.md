@@ -91,8 +91,11 @@ Conduit keeps only:
 - `bin/lib/app.sh` and `bin/lib/signing-env.sh` — the identifiers it signs as,
   and the names of the signing variables below
 - `bin/package` — the two builds
-- `bin/release` — the checks a release runs, the disclosure audit on every run,
-  and the client version its description asks for
+- `bin/release` — the checks a release runs, and the client version its
+  description asks for
+- `scripts/check-disclosure.app.sh` — what the disclosure audit looks for, and
+  where its list is. `scripts/check-disclosure.sh` is assembled from it, as
+  `install.sh` is, and every release runs it
 
 Signing with the release identity needs two variables naming where it lives in
 1Password. Set them in your own shell profile; the repository names no
@@ -113,25 +116,29 @@ Without either, or with an item that is not `op://VAULT/ITEM`, `bin/package`,
 this is the one step that surprises people:
 
 ```
-FAILED — no literal denylist found.
+FAILED: there's no list of private words at ~/.conduit/denylist.txt, or named in $CONDUIT_DENYLIST. Its words were not looked for.
 ```
 
 This repository is public and must never describe anyone's particular VPN. The
 audit has two layers: structural patterns committed here in
-`scripts/check-disclosure.sh`, which describe the *shape* of a leak; and a list
-of literal terms that cannot live in the repository, since a committed list of
-forbidden strings would be the disclosure it prevents.
+`scripts/check-disclosure.app.sh`, which describe the *shape* of a leak; and a
+list of literal terms that cannot live in the repository, since a committed list
+of forbidden strings would be the disclosure it prevents.
 
 That file is absent from any clone, so the audit refuses rather than quietly
 covering less than it claims. Two ways forward:
 
 ```bash
 # Accept the structural checks alone — right for most people
-CONDUIT_ALLOW_NO_DENYLIST=1 make check
+RK_NO_PRIVATE_LIST=1 make check
 
-# Or supply your own list: one extended-regex pattern per line
-#   $CONDUIT_DENYLIST, else ~/.conduit/denylist.txt, else ./denylist.txt
+# Or supply your own list: one regular expression per line
+#   $CONDUIT_DENYLIST, else ~/.conduit/denylist.txt
 ```
+
+A line `allowed: TEXT` in that list excuses those very words. To check commits
+before they are published (`scripts/check-disclosure.sh --commits`), it needs
+one for their author, `allowed: Name <address>`.
 
 If you keep the file in a synced directory, symlink the **file** into
 `~/.conduit/` — never the directory itself. `~/.conduit/client-home` has to be
@@ -161,7 +168,7 @@ Seeing this from Conduit means that directory has itself acquired a symlinked
 parent. `conduit-vpn doctor` names the path. Move it with
 `conduit-vpn config set client-home <path>`.
 
-### `make check` fails with `no literal denylist found`
+### `make check` fails with `there's no list of private words`
 
 Expected on a clone — see the audit section above.
 

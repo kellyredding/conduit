@@ -21,9 +21,9 @@ RK_FULL_CHECK_UNIT = check
 RK_FULL_CHECK_APP = app-check
 RK_FULL_CHECK_INSTALL = install-test
 # Set outside, each has a gate check less than it says, or something else: the
-# audit's denylist and its waiver, the CLI's build folder, one slice of its
-# specs, and what the app's builds are given.
-RK_GATE_VARIABLES = CONDUIT_DENYLIST CONDUIT_ALLOW_NO_DENYLIST BUILDDIR SPEC_SPLIT RK_CLEAN_KEEP
+# CLI's build folder, one slice of its specs, and what the app's builds are
+# given. Not the audit's denylist: a release runs the audit itself, by its own.
+RK_GATE_VARIABLES = BUILDDIR SPEC_SPLIT RK_CLEAN_KEEP
 
 # ReleaseKit's wiring check: bin/package and bin/release source this copy's
 # cores and Conduit's settings, name no key or approval source of Conduit's
@@ -38,9 +38,9 @@ wiring-check:
 
 # --- Disclosure audit ---
 
-# Refuses deployment-specific details in tracked files. Part of `check`
-# rather than an optional extra: a leak cannot be undone by a later commit,
-# so the only useful time to catch one is before it is committed.
+# Refuses deployment-specific details in every file git doesn't ignore. Part of
+# `check` rather than an optional extra: a leak cannot be undone by a later
+# commit, so the only useful time to catch one is before it is committed.
 audit:
 	./scripts/check-disclosure.sh
 
