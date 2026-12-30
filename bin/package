@@ -2,41 +2,22 @@
 # Packages Conduit over ReleaseKit's package-core.sh (vendor/ReleaseKit), which
 # writes the one archive install.sh installs and says how it is run
 # (bin/package --help). Conduit's own part: the conduit-vpn CLI and Conduit.app
-# built Release, side by side.
+# built Release, make targets the core runs side by side.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 # shellcheck source-path=SCRIPTDIR source=lib/app.sh
 . "$root/bin/lib/app.sh"
-# shellcheck source-path=SCRIPTDIR source=../vendor/ReleaseKit/scripts/side-by-side.sh
-. "$root/vendor/ReleaseKit/scripts/side-by-side.sh"
 # shellcheck disable=SC2034 # read by ReleaseKit's package-core.sh
 RK_TOOLS="make xcodebuild xcodegen crystal shards"
+# shellcheck disable=SC2034 # read by ReleaseKit's package-core.sh
+RK_PACKAGE_JOBS="cli-build app-release"
 
-# One build, run by ReleaseKit's runner, which the kit puts back inside the
-# build's job.
-# shellcheck disable=SC2329 # called by ReleaseKit's side-by-side.sh
-rk_job() {
-  case "$1" in
-    build-cli) make -C tools/conduit-vpn build ;;
-    build-app) make -C ConduitApp release ;;
-  esac
-}
-
-# Builds both and prints each artifact's path.
+# Where each leaves what it built. The core reads these only once both passed.
 # shellcheck disable=SC2329 # called by ReleaseKit's package-core.sh
 rk_build() {
-  local app_product="ConduitApp/build/Build/Products/Release/Conduit.app"
-
-  # Called bare, so a failed build ends the package here, before anything is
-  # signed. Its stdout is this hook's list of artifacts, so its lines go where
-  # rk_say's do.
-  rk_say "Building conduit-vpn and Conduit.app (Release) side by side"
-  rk_side_by_side "$RK_LOG_DIR" build-cli build-app >&3
-
-  [[ -d "$app_product" ]] || rk_die "the app build produced nothing at $app_product"
   echo "tools/conduit-vpn/build/conduit-vpn"
-  echo "$app_product"
+  echo "ConduitApp/build/Build/Products/Release/Conduit.app"
 }
 
 # shellcheck source-path=SCRIPTDIR source=../vendor/ReleaseKit/scripts/package-core.sh
