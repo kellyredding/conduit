@@ -54,8 +54,10 @@ that case.
 ## Branches and releases
 
 - Work lands on `development`. Feature branches
-  (`kr/conduit-<feature>NN-<task>`) come off it, and `development`
-  fast-forwards to them (`git merge --ff-only`), rebasing first if it moved.
+  (`kr/conduit-<feature>NN-<task>`) come off it, and land with
+  `kr-cli git land`, run from the branch. It rebases first if `development`
+  moved, looks through every commit for private details, runs the checks,
+  fast-forwards `development` and pushes it. Never merge or push there by hand.
 - `main` is the release branch and only ever fast-forwards to
   `development`. Never commit on `main`, not even a version bump.
 - **No pull requests and no review loop** in this repository. That is a
