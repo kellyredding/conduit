@@ -18,6 +18,13 @@ configuration, or commit messages:
 
 Spec fixtures use invented profile names: `Alpha`, `Bravo`, `Charlie`, `Delta`.
 
+Fixtures for the route and resolver parsers carry no addresses at all, not
+even documentation ranges: the parsers locate fields without reading them, so
+an opaque token exercises the same code.
+
+Knowledge about one deployment stays outside this repository. Whatever
+documents the deployment owns it; Conduit owns the mechanism.
+
 `make audit` enforces this and runs as part of `make check`. It has two
 layers: structural patterns in `scripts/check-disclosure.sh`, which describe
 the *shape* of a leak and so catch cases nobody anticipated; and a literal
@@ -51,6 +58,8 @@ covering less than it claims. `SETUP.md` documents
   release.** Release notes are public too: the audit covers them.
 - The version lives only in `VERSION`. The CLI reads it at compile time and
   `bin/package` stamps it into the app; never type a version anywhere else.
+  `tools/conduit-vpn/shard.yml` repeats the version: change it in the same
+  bump. A spec keeps the two in step.
 - The installed app is a signed copy at `~/Applications/Conduit.app`, put
   there by `install.sh`; `conduit-vpn update --local` installs a checkout.
   Never sign ad hoc for anything installed.
@@ -95,6 +104,17 @@ tunnel. Anything importing AppKit or SwiftUI belongs in `Services/` or
 what the client emits — that failure surfaces at runtime as an empty menu, which
 is why the smoke target exists.
 
+The smoke check covers decoding, settings resolution and writing, the
+sensitivity rule, the menu-icon reduction, live versus abandoned transitions,
+throughput differencing, and the route and resolver parsers. **It can't see
+whether the client's output still has the shape the fixtures claim:** check
+that against a real client.
+
+Every path has an environment override, so checks use temporary folders and
+never touch `~/.conduit`: `CONDUIT_ROOT`, `CONDUIT_CONFIG`,
+`CONDUIT_CLIENT_HOME`, `CONDUIT_DENYLIST`, and `CONDUIT_APPLICATIONS_DIR`
+(read by `doctor`, for specs).
+
 ## Mirror contract
 
 These pairs are one contract expressed in two languages. Changing one without
@@ -105,6 +125,10 @@ the other silently desynchronizes the CLI from the app:
 | `tools/conduit-vpn/src/conduit_vpn/paths.cr`  | `ConduitApp/ConduitApp/Models/Paths.swift`  |
 | `tools/conduit-vpn/src/conduit_vpn/config.cr` | `ConduitApp/ConduitApp/Models/Config.swift` |
 | `tools/conduit-vpn/src/conduit_vpn/models.cr` | `ConduitApp/ConduitApp/Models/VPNTypes.swift` |
+
+Settings keys, their order and their defaults match exactly on both sides.
+Never write a default back to the settings file: it would freeze today's
+value.
 
 ## Facts about the client that shape the code
 
@@ -130,6 +154,9 @@ the other silently desynchronizes the CLI from the app:
 - **Conduit is never the only actor.** Connections are created and destroyed
   by other tools. Reconcile against the client continuously; never assume a
   state because Conduit asked for it.
+- **Restarting or quitting the app never disconnects a tunnel.** The client's
+  daemon owns them, and Conduit reconciles whatever it finds.
+- Conduit registers no custom URL scheme.
 
 ## Do not
 
