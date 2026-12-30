@@ -67,10 +67,9 @@ covering less than it claims. `SETUP.md` documents
   `bin/lib/signing-env.sh`, `bin/package` and `bin/release`.
 - `install.sh` is assembled. Edit `install.app.sh`, then run
   `vendor/ReleaseKit/bin/assemble`.
-- The version lives only in `VERSION`. The CLI reads it at compile time and
+- The version lives only in `VERSION`, repeated in `tools/conduit-vpn/shard.yml`
+  by a bump; a spec keeps the two in step. The CLI reads it at compile time and
   `bin/package` stamps it into the app; never type a version anywhere else.
-  `tools/conduit-vpn/shard.yml` repeats the version: change it in the same
-  bump. A spec keeps the two in step.
 - The installed app is a signed copy at `~/Applications/Conduit.app`, put
   there by `install.sh`; `conduit-vpn update --local` installs a checkout.
   Never sign ad hoc for anything installed.
