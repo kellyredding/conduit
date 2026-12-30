@@ -75,7 +75,9 @@
 #       on; anything else stops the release, its own output saying why.
 #   rk_description_preamble VERSION
 #       Prints Markdown that goes after the install steps and before the
-#       release notes in the release's description.
+#       release notes in the release's description. Never how to update: the
+#       description says that itself, after this, for an app that ships
+#       releasekit-update.
 #
 # RK_HELP, when set, is printed after the core's own help. rk_say prints a
 # step's line to file descriptor 3, which reaches the terminal from every hook;
@@ -274,6 +276,12 @@ git fetch -q origin "$rkr_main" --tags
 [[ -s "$release_notes" ]] \
   || rk_die "$release_notes is missing. Write the notes with the version bump, and release once they are on $rkr_main."
 gh auth status >/dev/null 2>&1 || rk_die "gh is not signed in. Run: gh auth login"
+# Run here by the kit, whatever a gate's record says: a check that passed with
+# no list, or with another, still leaves a record. --release heeds neither.
+if [[ -f scripts/check-disclosure.app.sh ]]; then
+  bash scripts/check-disclosure.sh --release </dev/null >&2 \
+    || rk_die "the check for private details didn't pass, so nothing was tagged or published. Put right what it says above, then release again."
+fi
 
 # --- What an earlier run of this version already did ------------------------
 
@@ -310,6 +318,7 @@ fi
 # after the checks have run for minutes.
 command -v op >/dev/null || rk_die "the 1Password CLI (op) is not installed."
 command -v make >/dev/null || rk_die "'make' is not installed."
+command -v rg >/dev/null || rk_die "ripgrep (rg) is not installed, and every release checks its archive for private details with it. Run: brew install ripgrep"
 # The installer test the release runs on its own archive, once it's signed and
 # verified: the Makefile's, from releasekit.mk, asked for here, before anything
 # is signed.
@@ -420,6 +429,12 @@ rk_say "Verifying the archive"
 rkr_verify="$(mktemp -d "${TMPDIR:-/tmp}/$RK_TOOL-verify.XXXXXX")"
 trap 'rm -rf "${rkr_verify:?}"' EXIT
 (cd "$rkr_dist" && shasum -a 256 -c "$RK_ASSET.sha256" >/dev/null) || rk_die "checksum does not match"
+# Before it is unpacked, and for a dry run's and a reused archive too: by the
+# app's own check, or, for an app with none, the kit's half of it alone.
+rkr_disclosure="$rkr_dir/disclosure-core.sh"
+[[ ! -f scripts/check-disclosure.app.sh ]] || rkr_disclosure=scripts/check-disclosure.sh
+bash "$rkr_disclosure" --archive "$rkr_dist/$RK_ASSET" </dev/null >&2 \
+  || rk_die "the check of the archive for private details didn't pass, so nothing was tagged or published. Put right what it says above, then release again."
 tar -xzf "$rkr_dist/$RK_ASSET" -C "$rkr_verify"
 rkr_pkg="$rkr_verify/$RK_TOOL"
 [[ -f "$rkr_pkg/manifest.json" ]] || rk_die "the archive holds no $RK_TOOL/manifest.json"
@@ -585,8 +600,9 @@ printf '%s\n' "$rkr_head" > "$rkr_stamp"
 # --- Release description ---------------------------------------------------
 
 # The summary is written by hand with the version bump, so it is reviewed
-# before it is published; this only adds the install steps, and the app's
-# preamble after them. Called in a subshell under set -e, as rk_verify is.
+# before it is published; this only adds the install steps, the app's
+# preamble after them, and how to update. The preamble is called in a subshell
+# under set -e, as rk_verify is.
 rkr_preamble=""
 if declare -F rk_description_preamble >/dev/null; then
   set +e
@@ -594,6 +610,14 @@ if declare -F rk_description_preamble >/dev/null; then
   rkr_status=$?
   set -e
   (( rkr_status == 0 )) || rk_die "the app's part of the release description failed; nothing was tagged or published."
+fi
+# What the user types to update, as the archive tells its releasekit-update
+# (RK_UPDATE_COMMAND, which an app may set where only bin/package sees it). An
+# archive without that helper has no update field, and nothing is said.
+rkr_update=""
+if [[ "$rkr_manifest" == *$'\n  "update": {'* ]]; then
+  rkr_update="$(plutil -extract update.command raw -expect string -o - -- "$rkr_pkg/manifest.json" </dev/null 2>/dev/null)" \
+    || rk_die "the manifest's update names no command; nothing was tagged or published."
 fi
 rkr_notes="$rkr_verify/notes.md"
 {
@@ -617,6 +641,10 @@ rkr_notes="$rkr_verify/notes.md"
   echo
   if [[ -n "$rkr_preamble" ]]; then
     printf '%s\n' "$rkr_preamble"
+    echo
+  fi
+  if [[ -n "$rkr_update" ]]; then
+    echo "Later updates: \`$rkr_update\`."
     echo
   fi
   echo "## What's new"
