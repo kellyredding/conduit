@@ -126,10 +126,12 @@ throughput differencing, and the route and resolver parsers. **It can't see
 whether the client's output still has the shape the fixtures claim:** check
 that against a real client.
 
-Every path has an environment override, so checks use temporary folders and
-never touch `~/.conduit`: `CONDUIT_ROOT`, `CONDUIT_CONFIG`,
-`CONDUIT_CLIENT_HOME`, `CONDUIT_DENYLIST`, and `CONDUIT_APPLICATIONS_DIR`
-(read by `doctor`, for specs).
+Every path under `~/.conduit` has an environment override, so checks use
+temporary folders and never touch it, except to read the denylist:
+`CONDUIT_ROOT`, `CONDUIT_CONFIG`, `CONDUIT_CLIENT_HOME` and `CONDUIT_DENYLIST`.
+`install.sh` goes by `HOME` instead, so its checks sandbox that. Outside the
+folder, point `CONDUIT_CLIENT_PATH` (the vendor's client) and
+`CONDUIT_DAEMON_LOG_DIR` (its daemon's logs) at stand-ins.
 
 ## Mirror contract
 
